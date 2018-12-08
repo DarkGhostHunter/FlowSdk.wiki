@@ -4,7 +4,7 @@ In this section you will find what each Service does, and what options are avail
 
 ## Payments
 
-Payments are orders-to-pay. That means, the user will be sent to Flow to pay, and it will return to your application once resolved. In the meantime, Flow will hit the Webhook asynchronously.
+The Payment process is simple: the user will be sent to Flow to pay, and it will return to your application once resolved. As soon the payment is resolved in Flow (authorized, rejected, aborted, etc), Flow will hit the Webhook asynchronously.
 
 ### Committing a Payment
 
