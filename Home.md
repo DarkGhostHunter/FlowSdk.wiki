@@ -22,6 +22,8 @@ $flow = Flow::make('production', [
 );
 ```
 
+This static method helps with setting up Flow. Alternatively, you can instance it old-school, but you will have to set the Environment, Credentials, Logger, and Adapter manually. See the method [source code](../../blob/master/src/Flow.php) for more information.
+
 If you don't have a Logger, don't worry, we will cover this later. 
 
 > For production environments, explicitly write `production`, otherwise the `sandbox` environment will be used by default.
@@ -36,7 +38,7 @@ All the URLs can be overridden by every transaction when you make them just decl
 
 Return URLs are the URLs where the user is redirected to when the transaction process ends - independently of the resulting transaction status.
 
-There are only two needed by Flow: when the user ends the payment process, and when the credit card registration ends.
+There are only two needed by Flow: when the user ends the payment process, and when the credit card registration ends. We can set them using `{service}.{url attribute}`.
 
 ```php
 <?php
@@ -57,14 +59,14 @@ While it's recommended to use your site URL, you can also use another subdomain 
 
 ### Webhooks URLs
 
-Callbacks (correctly called [Webhooks](https://en.wikipedia.org/wiki/Webhook)), by the other hand, are asynchronous HTTP POST Requests by Flow servers directly to your site, done as soon a transaction process ends. They 
+Callbacks (correctly called [Webhooks](https://en.wikipedia.org/wiki/Webhook)), by the other hand, are asynchronous HTTP POST Requests by Flow servers directly to your site, done as soon a transaction process ends in Flow servers. Think about them as *notifications*.
 
 ```php
 <?php
 
 $flow->setWebhooksUrls([
-    'payment.urlConfirmation'       => 'https://myapp.comwebhooks/payment-created', 
-    'refund.urlCallBack'            => 'https://myapp.comwebhooks/refund-created', 
+    'payment.urlConfirmation'       => 'https://myapp.com/webhooks/payment-created', 
+    'refund.urlCallBack'            => 'https://myapp.com/webhooks/refund-created', 
     'plan.urlCallback'              => 'https://finances.app.com/webhooks/plan-subscribed',
 ]);
 ```
@@ -72,9 +74,9 @@ $flow->setWebhooksUrls([
 As you can see, each Webhook correspond to an *event* in Flow:
  
 * A payment (or Payment Email) is completed.
-* A subscription to a Plan is completed.
 * A refund is completed.
-* A customer registration is completed.
+* A subscription to a Plan is completed.
+* ~~A customer registration is completed~~.
 
 If your application supports Event Handling, you can add your logic where these Webhooks are processed. Events Listeners may be: sending a receipt, reporting to finances, renewing the subscription, etc.
 
@@ -115,7 +117,7 @@ Then, in your application, you can get the `secret` parameter and compare to the
 
 You could even control this before PHP reads the request using a custom rule in NGINX, Apache or similar.
 
-> **NEVER USE YOUR SECRET KEY HERE!** Always issue a different string for Webhooks Secrets. You can get a random string with `bin2hex(random_bytes(32))`. 
+> **NEVER USE YOUR SECRET KEY HERE!** Always issue a different string for Webhooks Secrets. You can safely get a random string with `bin2hex(random_bytes(16))`. 
 
 ## Logging
 
@@ -134,7 +136,7 @@ use Psr\Log\NullLogger;
 $flow = new Flow(new NullLogger);
 ```
 
-This package includes a basic Logger `Katzgrau\KLogger\Logger`, which you can use to do basic logging to a directory of your choice:
+This package includes a basic logger called [KLogger](https://github.com/katzgrau/KLogger), which you can use to do basic logging to a directory of your choice:
 
 ```php
 <?php
@@ -151,9 +153,9 @@ $flow = new Flow($logger);
 
 ## Signing
 
-This package automatically signs all the requests to Flow using your issued `appKey` and `secret`, and appends them into the Request payload just before going out to Flow, so you will never see them.
+This package automatically signs all the requests to Flow using your issued `appKey` and `secret`, and appends them into the Request payload just before going out to Flow, so you will never see them or be logged.
 
-You don't have to manually sign or modify the signing process. **Don't do this:**
+You don't have to manually sign or modify your transaction. **Don't do this:**
 
 ```php
 <?php
@@ -168,7 +170,7 @@ $customer = $flow->customer()->create([
 ]);
 ```
 
-> Hopefully, signing will be deprecated in favor of an obligatory well-configured HTTPS connection to secure MITM attacks and just the `apiKey`.
+> Hopefully, signing will be deprecated in favor of an obligatory and well-configured HTTPS connection to secure MITM attacks, leaving just the `apiKey` as your secret.
 
 ## Http Client
 
@@ -196,7 +198,7 @@ $flow->setAdapter(new MyAdapter);
 
 Services represent the different transaction types that you interact with in Flow, like payments, refunds, customers, etc. Each service makes a Resource, which can be committed, created, updated, deleted, and retrieved. This will depend on the service type, though.
 
-Some Services do not support all of them. When trying to use a unavailable operation you will receive a `UnavailableOperationException` or a `BadMethodCallException`.
+Some Services do not support all of them. When trying to use a unavailable operation you will receive a `BadMethodCallException`.
 
 ### Service instance
 
@@ -217,7 +219,7 @@ $flow = Flow::make('production', [
 $payment = $flow->payment();
 ```
 
-The `$flow->payment()` method returns a *singleton*, meaning it will always output the same Payment instance. Of course, if you don't agree with this anti-pattern (which is just added for apps without Dependency Injection), you can instance it yourself *old school*:
+The `$flow->payment()` method returns a *singleton*, meaning it will always output the same Payment instance, which is saved inside the `$flow` instance. Of course, if you don't agree with this anti-pattern (which is just added for apps without proper Dependency Injection), you can instance it yourself *old school*:
 
 ```php
 <?php
@@ -233,21 +235,26 @@ $flow = Flow::make('production', [
 ]);
 
 $payments = new Payment($flow);
+
+// Save it to our Service Container
+ServiceContainer::setService('payment', $payment);
 ```
 
-Once the Payment instance is constructed, it will get all the settings from the Flow instance.
+Once the Payment instance is constructed, it will get all the settings from the Flow instance automatically.
 
 ### Resources Attributes
 
 All the attributes for each resource are documented on the [Official Flow API](https://www.flow.cl/docs/api.html). Refer to this to know what attribute does what.
 
-No promise, but in later versions this package *may* include attributes aliases for better coding.
+This package does not change any attribute for the transactions, even if they originally have typos, lack of consistency or ar just badly named for their purpose.
+
+No promise, but in later versions this package *may* include attributes aliases for better understandbility.
 
 ### Commit vs Create (or Make-Save)
 
 Between the different Services, you will see some using `commit()`, and others using `create()`. The difference between them is the response.
 
-The `commit()` will return a Response from Flow with data related to the resource but unrelated to its attributes. For example, the Payments resources are **committed**, not created, because it returns a `token` and `url`.
+The `commit()` will return a Response from Flow with data related to the resource but unrelated to its attributes. For example, the Payments resources are **committed**, not created, because it returns a `token` and `url`, instead of the filled payment resource.
 
 ```php
 <?php
@@ -259,6 +266,7 @@ $payment = $flow->payments()->make([
 $response = $payment->commit();
 
 echo $response->url; // http://flow.cl/...
+echo $response->flowOrder; // null
 ```
 
 When a Response is received it's also saved inside the Resource, which you can get using `getResponse()`. By default, once the successful response has been received, `commit()` will return the saved response. You can force to commit again using `forceCommit()`.
@@ -275,7 +283,7 @@ $response = $payment->commit();
 $newResponse = $payment->forceCommit();
 ```
 
-The `create()`, along with `get()`, `update()` and `delete()`, will return the Resource from Flow. These methods wil return booleans `true` or `false` when used inside the Resource, and they update the same instance instead of returning a new one.
+The `create()`, along with `get()`, `update()` and `delete()`, will return the Resource from Flow. These methods will return booleans `true` or `false` when used inside the Resource, and they update the same instance instead of returning a new one.
 
 ```php
 <?php
@@ -292,3 +300,4 @@ echo $customer->flowId; // null
 echo $customer->save(); // true
 
 echo $customer->flowId; // cus_123412
+```
