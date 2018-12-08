@@ -122,9 +122,9 @@ $payment = $flow->payments()->getByCommerceOrder('myOrder#123');
 
 ## Refunds
 
-Refunds are "orders-to-give-back-money". The process is almost the same as a Payment, but there is no URL to redirect back the User, only a Webhook which will fire from Flow when the refund process ends in their system.
+The process is almost the same as a Payment, but there is no URL to redirect back the User, only a Webhook which will fire from Flow when the refund process ends in their system.
 
-Refunds should be managed by your system internally, like in and Admin panel. **Do not expose refund creation to the user**, or they will be able to issue and **approve refunds without your knowledge**.
+Refunds should be managed by your system internally, like in and Admin panel. **Do not expose refund creation to the end user**, or they will be able to issue and **approve refunds without your knowledge**.
 
 Also, Refunds **must** be associated to a previously done transaction using its `commerceOrder` or `flowOrder`.
 
@@ -137,12 +137,13 @@ The most easiest way to make a refund is to locate the Payment and use the `refu
 
 $refund = $flow->refund()->make([
     'commerceTrxId'  => 'myCommerceOrder#1235',
+    //...
 ]);
 
-// Send the payment information to Flow 
+// Save the refund information in Flow 
 $refund->save();
 
-// Create the refund right away
+// Or just create the refund right away
 $otherRefund = $flow->refund()->create([
     'flowTrxId' => 122767
 ]);
@@ -158,7 +159,7 @@ When a Refund is created, Flow will hit your Webhook using a `token`. To retriev
 $refund = $flow->refund()->get('sd6weg5fhy1fgs9ee...');
 ```
 
-> Refunds are not available to retrieve by its `flowRefundOrder` or even the `commerceOrder` or `flowOrder` they belong.
+> The only way to retrieve a refund is with the `token`. Refunds are not available to retrieve by its `flowRefundOrder` or even the `commerceOrder` or `flowOrder` they belong.
 
 ## Customers
 
