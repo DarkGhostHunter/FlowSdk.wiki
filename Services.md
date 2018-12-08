@@ -30,24 +30,29 @@ $payment = $flow->payments()->make([
 $response = $payment->commit();
 ```
 
-When you're ready to submit the Payment Order to Flow, call `commit()` as seen above. You can also do `makeAndCommit()` to commit it instantly, saving you some lines of code.
+When you're ready to submit the Payment Order to Flow, call `commit()` as seen above. You can also do `makeAndCommit()` to commit it instantly, saving you some lines of code without destroying the Payment resource you have created.
 
 ```php
 <?php
 
-$response = $flow->payments()->makeAndCommit([
+$payment = $flow->payments()->makeAndCommit([
+    'amount' => 9990,
     // ...
 ]);
+
+echo $payment->amount; // 9990
+
+echo $payment->getResponse()->token; // 2d02kasd48g9d88f73...
 ```
 
-Either way, you will receive a response from Flow. If its a success, a `token` and an `url` will be returned along with the `response`  generated.
+Either way, you will receive a response from Flow. If its a success, a `token` and an `url` will be returned along with the `response` generated.
 
-Use the `url` along with the `token` to issue a HTTP GET request to redirect the user to the payment gateway. You can use the handy `getRedirect()` method to get the full composed URL.
+Use the `url` along with the `token` to issue a HTTP GET request to redirect the user to the payment gateway. You can use the handy `getRedirect()` method to get the full composed URL with the included token.
 
 ```php
 <?php
 
-$url = $response->getRedirect(); // http://flow.com/payment?token=2d02kasd...
+$url = $response->getRedirect(); // http://flow.cl/payment?token=2d02kasd...
 
 return App::redirect($url);
 ```
@@ -79,7 +84,7 @@ $response = $paymentByEmail->commit();
 
 ### Retrieving a Payment 
 
-Once your user ends the payment process, Flow will asynchronously issue a HTTP POST Request to your app, using the previously declared `webhooks` defaults or present in your resource attributes.
+Once your user ends the payment process, Flow will asynchronously issue a HTTP POST Request to your app, using the previously declared Webhooks defaults or present in your resource attributes.
 
 When Flow returns to your application, you will receive the `token` through a HTTP POST Request. You can get the status of it with `get()` and the `token`:
 
@@ -117,7 +122,7 @@ $payment = $flow->payments()->getByCommerceOrder('myOrder#123');
 
 ## Refunds
 
-Refunds are "orders-to-give-back-money". The process is almost the same as a Payment, but there is no URL to redirect back the User, only a Webhook which will fire from Flow when the refund is created in their system.
+Refunds are "orders-to-give-back-money". The process is almost the same as a Payment, but there is no URL to redirect back the User, only a Webhook which will fire from Flow when the refund process ends in their system.
 
 Refunds should be managed by your system internally, like in and Admin panel. **Do not expose refund creation to the user**, or they will be able to issue and **approve refunds without your knowledge**.
 
@@ -125,8 +130,7 @@ Also, Refunds **must** be associated to a previously done transaction using its 
 
 ### Creating a refund
 
-The most easiest way to make a refund is to locate the Payment and use the `refund()` method. By default, the refund is made by the total Payment amount but you can override this.
-
+The most easiest way to make a refund is to locate the Payment and use the `refund()` method. By default, the refund should be made by the total Payment amount but it can be lower.
 
 ```php
 <?php
