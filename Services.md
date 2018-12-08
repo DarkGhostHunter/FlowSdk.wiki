@@ -304,6 +304,8 @@ $url= $response->getRedirect(); // http://flow.com/payment?token=2d02kasd...
 return App::redirect($url);
 ```
 
+> You can register Credit Card even if the Customer has been deleted (an error, perhaps?). Anyway, you won't be able to unregister it.
+
 ### Get the Credit Card registration
 
 As with payments, you can get if the Customer as a Credit Card registered successfully or not using `getCard()` and the `token` returned when Flow redirects the user to your application.
