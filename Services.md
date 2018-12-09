@@ -452,12 +452,15 @@ if ($plan->save()) {
 
 // Let's create another plan
 $otherPlan = $flow->plan()->create([
-    'planId' => 'MyPlanId#2',
+    'planId' => 'MyPlanId2',
     'name' => 'My Plan 2',
     'amount' => 19900,
     'interval' => 2,
 ]);
 ```
+
+**Caveats**
+* Don't use special characters in your `planId`. The API may be unable to retrieve it successfully, like `myplan##!!2`. Please don't. Just. Don't.
 
 ### Retrieving a Plan
 
@@ -494,6 +497,9 @@ $otherPlan = $flow->plan()->update('MyPlanId#2', [
     'trial_period_days' => 2
 ]);
 ```
+
+**Caveats**
+* You can still update a Plan if it has been deleted.
 
 ### Deleting a Plan
 
