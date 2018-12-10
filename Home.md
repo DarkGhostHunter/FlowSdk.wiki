@@ -22,7 +22,7 @@ $flow = Flow::make('production', [
 );
 ```
 
-This static method helps with setting up Flow. Alternatively, you can instance it old-school, but you will have to set the Environment, Credentials, Logger, and Adapter manually. See the method [source code](../../blob/master/src/Flow.php) for more information.
+This static method helps with setting up Flow. Alternatively, you can instance it old-school, but you will have to set the Environment, Credentials, Logger, and Adapter manually. See the method source code for more information.
 
 If you don't have a Logger, don't worry, we will cover this later. 
 
@@ -38,7 +38,7 @@ All the URLs can be overridden by every transaction when you make them just decl
 
 Return URLs are the URLs where the user is redirected to when the transaction process ends - independently of the resulting transaction status.
 
-There are only two needed by Flow: when the user ends the payment process, and when the credit card registration ends. We can set them using `{service}.{url attribute}`.
+There are only two needed by Flow: when the user ends the payment process, and when the credit card registration ends. We can set them using `{service}.{url attribute}`. Yes, use the same attributes names as Flow API dictates.
 
 ```php
 <?php
@@ -59,14 +59,14 @@ While it's recommended to use your site URL, you can also use another subdomain 
 
 ### Webhooks URLs
 
-Callbacks (correctly called [Webhooks](https://en.wikipedia.org/wiki/Webhook)), by the other hand, are asynchronous HTTP POST Requests by Flow servers directly to your site, done as soon a transaction process ends in Flow servers. Think about them as *notifications*.
+Callbacks (correctly called [Webhooks](https://en.wikipedia.org/wiki/Webhook)), by the other hand, are asynchronous HTTP POST Requests by Flow servers directly to your site, done as soon a transaction process ends in Flow servers. Think about them as *notifications* to your site.
 
 ```php
 <?php
 
 $flow->setWebhooksUrls([
     'payment.urlConfirmation'       => 'https://myapp.com/webhooks/payment-created', 
-    'refund.urlCallBack'            => 'https://myapp.com/webhooks/refund-created', 
+    'refund.urlCallBack'            => 'https://myapp.com/webhooks/refund-created',  // The uppercase `B` is not a typo.
     'plan.urlCallback'              => 'https://finances.app.com/webhooks/plan-subscribed',
 ]);
 ```
@@ -76,35 +76,27 @@ As you can see, each Webhook correspond to an *event* in Flow:
 * A payment (or Payment Email) is completed.
 * A refund is completed.
 * A subscription to a Plan is completed.
-* ~~A customer registration is completed~~.
 
 If your application supports Event Handling, you can add your logic where these Webhooks are processed. Events Listeners may be: sending a receipt, reporting to finances, renewing the subscription, etc.
 
-Ensure you have proper logic behind these Webhooks, because **there is no guarantee the user browser will return to your app to see the transaction results**. For example, the user disconnected just before completing the transactions (may happen in unstable connections). 
+Ensure you have proper logic behind these Webhooks, because **there is no guarantee the user browser will ever return to your app to see the transaction results**. For example, this may happen if the user disconnects just before completing the transactions, like on the go from his phone or under unstable connection. 
 
 ### Webhook endpoint protection
 
-To ensure endpoint protection for your application, you can append a random string to all default Webhooks. This ensures your application process async requests only made by Flow. 
+To ensure endpoint protection for your application, you can append a random string to the Webhooks, set by you or as a default like you saw before. This ensures your application process async requests only made by Flow. 
 
-To append it, just set it with `setWebhookSecret()` along with your random string.
+To append it, just set it with `setWebhookSecret()` along with your random string. The string will be appended automatically to the URL just before sending the HTTP POST Request. 
 
 ```php
 <?php
 
-// Set the Webhook Urls
-$flow->setWebhooksUrls([
-    'payment.urlConfirmation' => 'https://myapp.com/webhooks/payment-created', 
-]);
-
 // Set the Webhook Secret
 $flow->setWebhookSecret('d6199909d0b5fdc22c9db625e4edf0d6');
 
-$payment = $flow->payment()->make([
+$payment = $flow->payment()->create([
+    'urlConfirmation' => 'https://myapp.com/webhooks/payment-created',
     //...
 ]);
-
-echo $payment->urlConfirmation;
-// https://myapp.com/webhooks/payment-created?secret=d6199909d0b5fdc22c9db625e4edf0d6
 ```
 
 Once set and committed, Flow will issue a POST request using that string as a parameter.
@@ -115,13 +107,15 @@ POST https://myapp.com/flow/webhooks/payment-created?secret=d6199909d0b5fdc22c9d
 
 Then, in your application, you can get the `secret` parameter and compare to the one persisted in your application. From there you can proceed if its the same, and abort if is not. 
 
-You could even control this before PHP reads the request using a custom rule in NGINX, Apache or similar.
+You could even control this before PHP read the Request using a custom rule in NGINX, Apache or similar.
 
 > **NEVER USE YOUR SECRET KEY HERE!** Always issue a different string for Webhooks Secrets. You can safely get a random string with `bin2hex(random_bytes(16))`. 
 
 ## Logging
 
 If you don't want to log transactions at all, or you application doesn't support any kind of PSR3-compliant Logging, just pass the `NullLogger`. This is automatically done when using the `make()` without a third argument.
+
+We use the Logger to log detailed errors and debugs, while leaving the Exceptions without any sensible information.
 
 When using direct instantiation, ensure you're passing a `LoggerInterface` class. This will allow you to log Flow transactions into your application for informative purposes and errors.
 
@@ -153,7 +147,7 @@ $flow = new Flow($logger);
 
 ## Signing
 
-This package automatically signs all the requests to Flow using your issued `appKey` and `secret`, and appends them into the Request payload just before going out to Flow, so you will never see them or be logged.
+This package automatically signs all the requests to Flow using your issued `appKey` and `secret`, and appends them into the Request payload just before going out to Flow, so you will never see them.
 
 You don't have to manually sign or modify your transaction. **Don't do this:**
 
@@ -176,7 +170,7 @@ $customer = $flow->customer()->create([
 
 By default, this package uses Guzzle to make Requests and capture Responses from Flow. You shouldn't need anything more.
 
-You're free to use your own Client by setting an Adapter to sit between your Http Client and this package. Your adapter will need to handle GET and POST Requests, along with having a proper signing procedure. 
+Just in case, you're free to use your own Client by setting an Adapter to sit between your Http Client and this package. Your adapter will need to handle GET and POST Requests, which will come from Flow signed and ready to be sent.
 
 To use it, implement the `Contracts\AdapterInterface`.
 
@@ -196,7 +190,7 @@ $flow->setAdapter(new MyAdapter);
 
 ## Using the Services
 
-Services represent the different transaction types that you interact with in Flow, like payments, refunds, customers, etc. Each service makes a Resource, which can be committed, created, updated, deleted, and retrieved. This will depend on the service type, though.
+Services represent the different transaction types that you can interact within Flow, like payments, refunds, customers, etc. Each service makes a Resource, which can be committed, created, updated, deleted, and retrieved. This will depend on the service type, though.
 
 Some Services do not support all of them. When trying to use a unavailable operation you will receive a `BadMethodCallException`.
 
@@ -246,9 +240,9 @@ Once the Payment instance is constructed, it will get all the settings from the 
 
 All the attributes for each resource are documented on the [Official Flow API](https://www.flow.cl/docs/api.html). Refer to this to know what attribute does what.
 
-This package does not change any attribute for the transactions, even if they originally have typos, lack of consistency or ar just badly named for their purpose.
+This package does not change any attribute for the transactions, even if they have a typo, lack of consistency or ar just badly named for their purpose.
 
-No promise, but in later versions this package *may* include attributes aliases for better understandbility.
+No promise, but in later versions this package *may* include attributes aliases for better understandability.
 
 ### Commit vs Create (or Make-Save)
 
