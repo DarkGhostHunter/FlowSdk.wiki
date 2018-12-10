@@ -4,7 +4,7 @@ In this section you will find what each Service does, and what options are avail
 
 ## Payments
 
-The Payment process is simple: the user will be sent to Flow to pay, and it will return to your application once resolved. As soon the payment is resolved in Flow (authorized, rejected, aborted, etc), Flow will hit the Webhook asynchronously.
+The Payment process is simple: the user will be sent to Flow to pay, and it will return to your application once completed. As soon the payment is resolved in Flow (authorized, rejected, aborted, etc), Flow will hit the Webhook asynchronously.
 
 ### Committing a Payment
 
@@ -30,19 +30,17 @@ $payment = $flow->payments()->make([
 $response = $payment->commit();
 ```
 
-When you're ready to submit the Payment Order to Flow, call `commit()` as seen above. You can also do `makeAndCommit()` to commit it instantly, saving you some lines of code without destroying the Payment resource you have created.
+When you're ready to submit the Payment Order to Flow, call `commit()` as seen above. You can also do `create()` to commit it instantly, saving you some lines of code, but losing the Resource instance in the meantime.
 
 ```php
 <?php
 
-$payment = $flow->payments()->makeAndCommit([
+$response = $flow->payments()->create([
     'amount' => 9990,
     // ...
 ]);
 
-echo $payment->amount; // 9990
-
-echo $payment->getResponse()->token; // 2d02kasd48g9d88f73...
+echo $response->token; // 2d02kasd48g9d88f73...
 ```
 
 Either way, you will receive a response from Flow. If its a success, a `token` and an `url` will be returned along with the `response` generated.
@@ -57,7 +55,7 @@ $url = $response->getRedirect(); // http://flow.cl/payment?token=2d02kasd...
 return App::redirect($url);
 ```
 
-> If your payment isn't a success, you will receive a `FlowTransactionException` including the error details.
+> If your payment isn't a success, you will receive an `Exception` including the error details.
 
 ##### Creating an Email Payment
 
@@ -65,7 +63,7 @@ Emails Payments are the same as normal Payments, but Flow will **additionally** 
 
 There are three key differences:
  
-* There is no option to use the `paymentMethod` of your choice, the User will decide how to pay for himself with all the available method of your Flow account.
+* There is no option to use the `paymentMethod` of your choice, the User will decide how to pay for himself with all the available methods of your Flow account.
 * Flow **will not** redirect back to your Application, instead it will ask to register in Flow. 
 * Payment can be reminded for *X* number of days if not paid, *Y* days after it was issued. Default is 5 days, after 1 day made (max 3).
 
