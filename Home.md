@@ -75,7 +75,7 @@ As you can see, each Webhook correspond to an *event* in Flow:
  
 * A payment (or Payment Email) is completed.
 * A refund is completed.
-* A subscription to a Plan is completed.
+* A subscription to a Plan is paid.
 
 If your application supports Event Handling, you can add your logic where these Webhooks are processed. Events Listeners may be: sending a receipt, reporting to finances, renewing the subscription, etc.
 
@@ -93,7 +93,7 @@ To append it, just set it with `setWebhookSecret()` along with your random strin
 // Set the Webhook Secret
 $flow->setWebhookSecret('d6199909d0b5fdc22c9db625e4edf0d6');
 
-$payment = $flow->payment()->create([
+$payment = $flow->payment()->commit([
     'urlConfirmation' => 'https://myapp.com/webhooks/payment-created',
     //...
 ]);
